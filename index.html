@@ -347,7 +347,7 @@ function applyForm(u){const f=u.forms[u.form||'sword'];u.name=f.name;u.img=f.img
 function safeShield(c){if(c.safeUsed)return;c.safeUsed=true;const heal=Math.max(0,Math.min(70,c.max-c.hp));c.hp+=heal;const ex=70-heal;if(ex>0)c.temp=(c.temp||0)+ex;
  if(g)g.log.push(`${c.tag}: 안전방패! HP ${heal} 회복${ex>0?' · 임시 체력 '+ex+' 획득':''}`)}
 function absorb(t,d){if(killMode||shieldBypass||d<=0)return d;
- if(pureHit){if(t.pshield>0){t.pshield=0;return 0}if(t.temp>0){const x=t.temp;t.temp=0;return d+x}return d}
+ if(pureHit){if(t.pshield>0){t.pshield=0;return 0}if(t.temp>0){t.temp=0;return d}return d}
  if(t.pshield>0){t.pshield=Math.max(0,t.pshield-d);return 0}
  if(t.temp>0){const a=Math.min(t.temp,d);t.temp-=a;return d-a}
  return d}
@@ -497,7 +497,7 @@ const moreOn=c=>c.more&&g.round<=c.more;
 function thornV(c){if(moreOn(c))return 0;return c.sharp?c.passive.thorn+75:c.passive.thorn}
 function dmgOf(c,i){const s=c.skills[i];if(s.fx==='knight')return KN[knStep(c)];if(s.fx==='interest')return interestDmg(c);if(s.fx==='thunder')return 40*c.ep;if(s.fx==='spin'){if(c.fixSpin)return c.fixSpin;const pool=c.rig===g.round?[70,80,100]:[60,70,80,100];return pool[Math.floor(Math.random()*pool.length)]}if(s.alt)return c.focus===g.round?s.alt:(Math.random()<0.4?s.alt:s.d);return s.d+(s.fx==='horn'?(c.fury||0)*5+(c.ram===g.round?5:0):0)+(i===0&&moreOn(c)?20:0)+(c.rage===g.round&&s.d>0?10:0)}
 function hit(s,t,d,th,skipD){if(!pureHit&&actKind==='skill'&&!th&&s.gold&&s!==t){d+=10;s.goldUsed=true}
- if(!pureHit&&s.boost&&s!==t&&!th&&d>0){d=Math.ceil(d*1.5);s.boost=false}if(!pureHit&&actKind==='skill'&&!th&&s.weak&&s!==t){d=Math.ceil(d/2);s.weakUsed=true}t._dodged=false;
+ if(!pureHit&&s.boost&&s!==t&&!th&&d>0){d=Math.ceil(d*1.5);s.boost=false}if(!pureHit&&actKind==='skill'&&!th&&s.weak&&s!==t){d=Math.ceil(d/2);s.weakUsed=true}if(pureHit&&!th&&s.weak&&s!==t){s.weak=false;s.weakUsed=false;g.log.push(`${s.tag}: 약화 효과는 무시했지만 약화 횟수는 사라졌다`)}t._dodged=false;
  if((s.box||s.boxAct===actId)&&s!==t&&!th&&!fireMode&&!boxBypass){t._dodged=true;if(s.box){s.boxAct=actId;const bx=s.box;bx.hp=Math.max(0,bx.hp-d);g.log.push(`${s.tag} → 📦 상자: ${d} 데미지 (상자 HP ${bx.hp})`);if(bx.hp<=0){s.box=null;g.log.push(`${s.tag}: 상자가 부서졌다!`)}}return}
  if(t.box&&s!==t&&!fireMode&&!boxBypass){t._dodged=true;g.log.push(`${s.tag} → ${t.tag}: 상자에 막혀 닿지 못했다`);return}
  if(s!==t&&s.slow&&s.slow===t.id&&!th&&!fireMode&&!boxBypass){t._dodged=true;g.log.push(`${s.tag} → ${t.tag}: 둔화를 걸어 둔 상대라 공격할 수 없다`);return}
