@@ -57,6 +57,16 @@ h1,#setup,#act{flex:none}
 .ch.pk{border-color:var(--ac);box-shadow:0 0 0 3px var(--ac);cursor:pointer}
 .field .ch.foc{z-index:10;transform:translate(-50%,-50%) scale(1.3);border-color:var(--ac);box-shadow:0 0 0 3px var(--ac),0 8px 20px rgba(0,0,0,.4)}
 .field .ch{cursor:pointer;transition:transform .12s}
+
+/* --- 게임 시작 전 화면: 칸 나누기 대신 페이지가 자연스럽게 스크롤 --- */
+body.pre{display:block;height:auto;overflow:visible}
+body.pre #net,body.pre #setup{max-height:none;overflow:visible}
+body.pre #pickgrid{max-height:52vh;max-height:52dvh;overflow-y:auto;overscroll-behavior:contain;border:1px solid var(--bd);border-radius:10px;padding:8px;margin-bottom:8px}
+body.pre .q{position:sticky;top:0;z-index:4}
+body.pre #mid{min-height:0;overflow:visible}
+.field.emp{aspect-ratio:auto;min-height:96px;display:flex;align-items:center;justify-content:center}
+.field.emp .ctr{position:static;transform:none}
+#net input{flex:1 1 120px;min-width:0;min-height:44px;font:inherit;color:var(--fg);background:var(--card);border:1px solid var(--bd);border-radius:8px;padding:8px 12px}
 </style></head><body>
 <h1>파이팅볼즈</h1>
 <div class="box" id="net" style="flex:none;max-height:30%;overflow-y:auto"></div>
@@ -571,6 +581,7 @@ function fireFlush(c){const m=c.fireM;if(!m||!Object.keys(m).length)return;c.fir
  try{Object.keys(m).forEach(id=>{const t=roster.find(x=>x.id===+id);if(!t||t.hp<=0)return;const n=m[id];
   for(let k=0;k<n&&t.hp>0;k++){g.log.push(`${c.tag}: 🔥 불 표식이 터졌다 → ${t.tag}${n>1?' ('+(k+1)+'/'+n+')':''}`);hit(c,t,40)}})}finally{fireMode=false;actKind=ak}}
 function fireSweep(){let any=false;roster.forEach(u=>{if(u.fireM&&u.hp<=0&&Object.keys(u.fireM).length){fireFlush(u);any=true}});if(any){checkWin();render()}}
+function skipTurn(){const c=cur();if(!g||g.over||!c)return;g.pick=null;g.log.push(`${c.tag}: 턴을 넘겼다`);endTurn()}
 function fin(){if(checkWin())return render();endTurn()}
 function skill(n){const c=cur(),s=c.skills[n];if(isSeal(c,s.n))return;if(s.norep&&c.last===n)return;if(s.fx==='jeok'&&(c.jeok||c.jeokLeft>0))return;if(c.jeokLeft>0&&s.fx!=='hmal')return;if(s.fx==='cage'&&hasBox(c))return;if(c.retryForce!=null&&n!==c.retryForce)return;if(s.fx==='reflect'&&(c.slow||(c.slowWait||0)>0))return;if(c.box&&BOXNO_S.includes(s.fx))return;
  if(s.fx==='bat'){const u=pair(c);if(u.length===2){const a=alive(),iL=a.indexOf(u[0]),iR=a.indexOf(u[1]);
@@ -781,13 +792,13 @@ function status(x){const a=[];{const fc=roster.reduce((q,r)=>q+((r.fireM&&r.fire
  if(x.passive.thorn){const v=g?thornV(x):x.passive.thorn;a.push(v?`가시 ${v}`:'가시 꺼짐')}
  return a.join('<br>')}
 function render(){
- $('setup').innerHTML=g?`<div class="row"><button onclick="reset()">처음으로</button><button onclick="undo()" ${hist.length?'':'disabled'}>↩ 방금 행동 취소</button>${hist.length?`<select id="rsel">${[...new Set(hist.map(h=>h.round))].map((r,i,arr)=>`<option value="${r}"${i===arr.length-1?' selected':''}>${r}라운드 시작으로</option>`).join('')}</select><button onclick="rewindTo($('rsel').value)">이동</button>`:''}<span class="hint">${g.round}라운드${g.over?' · 게임 종료':''}</span></div>`:
+ $('setup').innerHTML=g?`<div class="row"><button onclick="reset()">처음으로</button><button onclick="undo()" ${hist.length?'':'disabled'}>↩ 방금 행동 취소</button><button onclick="skipTurn()" ${g.over?'disabled':''}>⏭ 턴 스킵</button>${hist.length?`<select id="rsel">${[...new Set(hist.map(h=>h.round))].map((r,i,arr)=>`<option value="${r}"${i===arr.length-1?' selected':''}>${r}라운드 시작으로</option>`).join('')}</select><button onclick="rewindTo($('rsel').value)">이동</button>`:''}<span class="hint">${g.round}라운드${g.over?' · 게임 종료':''}</span></div>`:
  `<h2>준비 (${roster.length}칸)</h2><div class="row"><button onclick="toggleAdd()">${ui.open?'닫기':'캐릭터 추가'}</button><button class="p" onclick="start()" ${keys().length<2?'disabled':''}>게임 시작</button><button onclick="reset()">비우기</button></div>${ui.open?`<input class="q" type="search" placeholder="이름이나 번호로 검색" value="${(ui.q||'').replace(/"/g,'')}" oninput="ui.q=this.value;fillPick()"><div class="pick" id="pickgrid">${pickHTML()}</div>`:''}
  ${roster.filter(x=>x.forms).map(x=>`<div class="row"><span class="hint">${x.tag} 시작 형태</span><button${x.form==='sword'?' class="p"':''} onclick="setForm(${x.id},'sword')">⚔ 소드맨</button><button${x.form==='shield'?' class="p"':''} onclick="setForm(${x.id},'shield')">🛡 실드맨</button></div>`).join('')}<p class="hint" style="margin:8px 0 0">캐릭터가 2명 이상이면 시작할 수 있어요. 카드를 눌러 두 칸을 고르면 자리가 바뀌어요. 쌍둥이는 한 덩어리로 움직이고 둘 사이에는 들어갈 수 없어요.</p>`;
  const c=cur(),a=g?alive():roster,sk=c&&g.pick!=null?c.skills[g.pick]:null,nb=c&&sk&&sk.fx!=='dark'&&sk.fx!=='tele'?nbrs(c):{};
  const pset=(c&&g&&!g.over)?(g.pick==='pounce'?pounceTargets(c).map(o=>o.u.id):g.pick==='curtain'?alive().map(x=>x.id):[]):[];
  const N=a.length,RR=34;
- let h=N?'':'<div class="ctr">캐릭터를 추가하면<br>여기에 배치돼요</div>';
+ $('field').classList.toggle('emp',!N);let h=N?'':'<div class="ctr">캐릭터를 추가하면<br>여기에 배치돼요</div>';
  a.forEach((x,i)=>{const t=nb.L===x||nb.R===x,ang=N===1?0:(-90+360*i/N)*Math.PI/180,
   px=N===1?50:50+RR*Math.cos(ang),py=N===1?50:50+RR*Math.sin(ang),
   chord=N<2?60:2*RR*Math.sin(Math.PI/N),fs=Math.min(26,chord*0.8)/6;
@@ -875,7 +886,7 @@ function wrap(f,kind){return function(...a){if(depth>0||!g)return f.apply(this,a
  try{return f.apply(this,a)}finally{depth--;{const ak0=actKind;actKind=null;try{if(g&&!g.over){fireSweep();boxSweep();slowSweep()}}finally{actKind=ak0}}if(actKind==='skill')roster.forEach(u=>{if(u.weakUsed){u.weak=false;u.weakUsed=false}if(u.goldUsed){u.gold=false;u.goldUsed=false}});if(g){roster.forEach(u=>{u.evoSkip=false});if(evoCheck())render()}actKind=null;if(g&&snapStr(snap())!==bs)hist.push({s:b,round:rd})}}}
 const endTurnRaw=endTurn;
 pmove=wrap(pmove,'skill');sealGo=wrap(sealGo,'skill');iceGo=wrap(iceGo,'mod');pasGo=wrap(pasGo,'mod');zombieGo=wrap(zombieGo,'mod');curtainGo=wrap(curtainGo,'skill');rushGo=wrap(rushGo,'skill');charge=wrap(charge,'mod');pounceGo=wrap(pounceGo,'skill');roar=wrap(roar,'mod');
-skill=wrap(skill,'skill');wrath=wrap(wrath,'mod');note=wrap(note,'mod');jointGo=wrap(jointGo,'mod');flyGo=wrap(flyGo,'mod');indepGo=wrap(indepGo,'mod');tsunami=wrap(tsunami,'mod');flexGo=wrap(flexGo,'skill');finGo=wrap(finGo,'mod');choco=wrap(choco,'mod');atk=wrap(atk,'skill');mod=wrap(mod,'mod');mini=wrap(mini,'mod');tele=wrap(tele,'skill');sortie=wrap(sortie,'mod');dark=wrap(dark,'skill');endTurn=wrap(endTurn,null);
+skill=wrap(skill,'skill');skipTurn=wrap(skipTurn,'skip');wrath=wrap(wrath,'mod');note=wrap(note,'mod');jointGo=wrap(jointGo,'mod');flyGo=wrap(flyGo,'mod');indepGo=wrap(indepGo,'mod');tsunami=wrap(tsunami,'mod');flexGo=wrap(flexGo,'skill');finGo=wrap(finGo,'mod');choco=wrap(choco,'mod');atk=wrap(atk,'skill');mod=wrap(mod,'mod');mini=wrap(mini,'mod');tele=wrap(tele,'skill');sortie=wrap(sortie,'mod');dark=wrap(dark,'skill');endTurn=wrap(endTurn,null);
 render();
 </script><style>#act.lock{opacity:.45}@media (max-width:520px){#net{padding:8px}#net button,#net input{min-height:40px;padding:6px 10px}#net input{width:8em;font-size:16px}}#net input{font:inherit;color:var(--fg);background:var(--card);border:1px solid var(--bd);border-radius:8px;padding:8px;min-height:44px;width:9em}</style>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -901,7 +912,7 @@ function apply(s){if(s===last)return;last=s;const d=unpack(s);
  roster=d.roster;uid=d.uid;pid=d.pid;g=d.g;ui.sel=null;rushSide=stealSide=tsuSide=rubVar=rubSide=pasKind=null;may=false;
  baseRender();may=canAct();draw()}
 function fail(e){msg='연결 오류: '+e.message;draw()}
-function draw(){const N=$('net');let h='';
+function draw(){document.body.classList.toggle('pre',!g);const N=$('net');let h='';
  if(!room){h=`<div class="row"><input id="nick" placeholder="닉네임" maxlength="10"><button class="p" id="mk">방 만들기</button><input id="code" placeholder="방 코드" maxlength="6"><button id="jn">참가</button></div>`}
  else{const o=turnOwner();
   h=`<div class="row"><b>방 ${room}</b><span class="hint">${Object.keys(players).map(id=>esc(players[id])+(id===host?'(방장)':'')+(id===me?' · 나':'')).join(', ')}</span><button id="inv">초대 링크</button><button id="lv">나가기</button></div>`;
