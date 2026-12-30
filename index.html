@@ -288,11 +288,16 @@ function pushBy(us,steps,drop,blk){const a=alive(),arr=a.filter(x=>!us.includes(
  if(gapBlocked(arr,j))j+=steps<0?-1:1;
  return doFling(us,Math.max(0,Math.min(m,j)),drop===undefined?true:drop)}
 let pasKind=null;
+const SEC='\u0001';
+const secLog=(c,t)=>g.log.push(SEC+c.id+SEC+t);
+const seeLog=l=>{if(typeof l==='string'&&l[0]===SEC){const k=l.indexOf(SEC,1),id=+l.slice(1,k),txt=l.slice(k+1);const c=roster.find(r=>r.id===id);return (typeof window.canSee!=='function'||!c||window.canSee(c))?txt:null}return l};
+const visLogs=()=>g.log.map(seeLog).filter(x=>x!=null);
+const secOK=x=>typeof window.canSee!=='function'||window.canSee(x);
 function pasPick(k){pasKind=k;g.pick='pasT';render()}
 function pasGo(side){const c=cur();if(!c||c.pasUsed||!pasKind)return;const t=c.box?roster.find(r=>r.id===c.box.owner):walk(c,side==='L'?-1:1,1)[0];if(!t)return;const onBox=!!c.box;
  const nmK={paper:'페이퍼 ✋',scissors:'시저 ✌',wolv:'울버린 🖖'}[pasKind];
  c.pas={t:t.id,k:pasKind,att:false,paid:false,gave:false};c.pasUsed=true;if(pasKind==='wolv')c.modUsed=true;
- g.log.push(`${c.tag}: ${nmK} → ${onBox?'📦 자신을 가둔 상자':t.box?'📦 상자 ('+t.tag+')':t.tag} (다음 내 턴까지)`);pasKind=null;g.pick=null;render()}
+ secLog(c,`${c.tag}: ${nmK} → ${onBox?'📦 자신을 가둔 상자':t.box?'📦 상자 ('+t.tag+')':t.tag} (다음 내 턴까지)`);pasKind=null;g.pick=null;render()}
 function iceGo(side,k){const c=cur();if(!c||c.modUsed||k<1||k>c.snow||isStuck(c))return;
  const moved=pushBy(blockOf(c),side==='L'?-k:k,false,true);g.pick=null;
  if(moved){c.snow-=k;c.modUsed=true;g.log.push(`${c.tag}: 빙판길 · 눈 스택 ${k}개를 써서 ${side==='L'?'왼쪽':'오른쪽'}으로 ${k}칸 이동`)}
@@ -407,6 +412,15 @@ function jointGo(tid){const c=cur();if(!c||g.pick!=='joint'||c.modUsed)return;co
  c.modUsed=true;g.pick=null;sg.joint=true;g.log.push(`${c.tag}: ${c.mod.n}! ${sg.tag}와 턴을 합쳐 ${t.tag}에게 95`);hit(c,t,95);fin()}
 const flySide=(c,u,sd)=>((sd==='L'?nbrs(u).L:nbrs(u).R)===c)||teleOK(c,u,sd);
 const flyTargets=c=>{if(isStuck(c))return [];const a=alive(),i=a.indexOf(c),os=a.filter(x=>x!==c);if(!os.length)return [];const dist=u=>ringDist(a,i,a.indexOf(u));const mx=Math.max(...os.map(dist));return os.filter(u=>dist(u)===mx&&['L','R'].some(sd=>flySide(c,u,sd)))};
+function flySlots(c){const a=alive(),n=a.length,i0=a.indexOf(c),arr=a.filter(x=>x!==c),m=arr.length,both=i0>0&&i0<m,out=[];
+ flyTargets(c).forEach(u=>['L','R'].forEach(sd=>{if(!flySide(c,u,sd))return;
+  const k=arr.indexOf(u),here=((sd==='L'?nbrs(u).L:nbrs(u).R)===c),jj=here?i0:k+(sd==='R'?1:0);
+  const sim=arr.slice();sim.splice(jj,0,c);
+  const fs=sim.filter(x=>x.first&&x.hp>0&&!x.away),s2=[...fs,...sim.filter(x=>!fs.includes(x))],ks=[];s2.forEach(x=>{const kk=key(x);if(!ks.includes(kk))ks.push(kk)});
+  out.push({u,sd,here,jj,p:here?i0-0.5:(jj>i0?jj:(jj-1+n)%n),rank:ks.indexOf(key(c))+1,rad:both?(jj===0?16:jj===m?28:22):22})}));
+ const cnt={};out.forEach(s=>{cnt[s.jj]=(cnt[s.jj]||0)+1});const seen={};
+ out.forEach(s=>{if(cnt[s.jj]>1){const q=seen[s.jj]=(seen[s.jj]||0)+1;s.p+=(q-1.5)*0.28}});
+ return out}
 function flyGo(tid,sd){const c=cur();if(!c||g.pick!=='fly'||c.modUsed)return;const u=roster.find(x=>x.id===tid);if(!u||!flyTargets(c).includes(u)||!flySide(c,u,sd))return;
  c.modUsed=true;g.pick=null;const here=(sd==='L'?nbrs(u).L:nbrs(u).R)===c;
  if(!here){roster.splice(roster.indexOf(c),1);const ti=roster.indexOf(u);roster.splice(sd==='R'?ti+1:ti,0,c);
@@ -561,8 +575,8 @@ function endTurn(){if(g.over)return;g.pick=null;
    if(checkWin())return render();
    runPhase(ROUND_START);g.i=-1;continue}
   {const us=alive().filter(c=>key(c)===g.order[g.i]);if(us.length){{let fl=false;us.forEach(u=>{if(u.fireM&&Object.keys(u.fireM).length){if(!(u.stun||u.faint||allSealed(u))){fireFlush(u);fl=true}}});if(fl){if(checkWin())return render();if(us.some(u=>u.hp<=0))continue}}
-  const rk=us.find(u=>u.pas);if(rk){const pz=rk.pas;rk.pas=null;if(!pz.att){if(pz.k==='scissors'){g.log.push(`${rk.tag}: 시저! 공격받지 않아 락페시의 턴을 넘김`);continue}
-   const b=rk.hp;rk.hp=Math.min(rk.max,rk.hp+50);g.log.push(`${rk.tag}: ${pz.k==='paper'?'페이퍼':'울버린'}! 공격받지 않아 HP ${b} → ${rk.hp}`)}}
+  const rk=us.find(u=>u.pas);if(rk){const pz=rk.pas;rk.pas=null;if(!pz.att){if(pz.k==='scissors'){secLog(rk,`${rk.tag}: 시저! 공격받지 않아 락페시의 턴을 넘김`);continue}
+   const b=rk.hp;rk.hp=Math.min(rk.max,rk.hp+50);secLog(rk,`${rk.tag}: ${pz.k==='paper'?'페이퍼':'울버린'}! 공격받지 않아 HP ${b} → ${rk.hp}`)}}
   if(us.every(u=>allSealed(u))){us.forEach(u=>u.sealed=null);g.log.push(`${us.map(u=>u.tag).join('·')}: 모든 스킬이 봉인돼 턴을 넘김`);continue}
   if(us.some(u=>u.stun||u.faint||u.joint)){const jt=us.some(u=>u.joint);const fa=us.some(u=>u.faint&&!u.stun);us.forEach(u=>{u.stun=false;u.faint=false;u.joint=false});g.log.push(`${us.map(u=>u.tag).join('·')}: ${jt?'합동 공격에 턴을 써서':fa?'기절해서':'최면에 걸려'} 턴을 넘김`);continue}
   us.forEach(u=>{u.scratch=false;decBub(u);if(u.slowWait>0)u.slowWait--;u.stone=false;if(u.sstep===2)u.sstep=0;else if(u.sstep===1)u.sstep=2;
@@ -788,7 +802,7 @@ function summary(){const key2=x=>x.deadRound==null?Infinity:x.deadRound;
  const rows=roster.slice().sort((a,b)=>key2(b)-key2(a)||(b.kills||0)-(a.kills||0)||0);
  return `<table class="sum"><tr><th>캐릭터</th><th>킬</th><th>결과</th></tr>${rows.map(x=>{const k=x.killer?roster.find(r=>r.id===x.killer):null;
   return `<tr><td>${x.tag}</td><td>${x.kills||0}</td><td>${x.deadRound==null?'🏆 생존':x.deadRound+'라운드 탈락'+(k?' ('+k.tag+' 처치)':(x.owner?' (소환물)':' (자멸)'))}</td></tr>`}).join('')}</table>`}
-function status(x){const a=[];{const fc=roster.reduce((q,r)=>q+((r.fireM&&r.fireM[x.id])||0),0);if(fc>0)a.push('🔥'.repeat(fc));if(x.goat)a.push('🐐 분노 '+(x.fury||0)+'스택 (+'+((x.fury||0)*5)+')');if(x.scratch)a.push('🐐 긁? 맞을 때 +3스택');if(x.faint)a.push('😵 기절 예정');{const tn=g&&g.tri?g.tri.filter(r=>r.t===x.id).length:0;if(tn>0)a.push('🔱'.repeat(tn))}if(x.bub&&x.bub.length&&bubbled(x))a.push('💧 물방울');if(x.skin&&g&&g.round<=x.skin+1)a.push('🦖 단단한 피부');if(x.stone)a.push('🗿 데미지 75 고정');if(x.note)a.push('🎵 음표');if(x.indep)a.push('🥷 독립 중');if(x.sstep)a.push(x.sstep===1?'💨 회피 100%':'💨 회피 40%');if(x.rubber)a.push('🪢 고무고무');if(x.varOn)a.push('🔧 변수');if(x.lowpow)a.push('🔅 출력감소');if(x.higher)a.push('⬆ 더 높이');if(x.retryArm)a.push('🔁 리트라이 대기');if(x.retryForce!=null)a.push('🔁 복제 행동');if(x.ban&&x.ban.length)a.push('⚡ 천벌 '+x.ban.length);if(x.slowBy)a.push('🐌 둔화');if(x.slow)a.push('🐌 반사 대기');if(x.box)a.push('📦 상자 HP '+x.box.hp);if(x.bank)a.push('💰 '+(x.money||0));if(x.forms)a.push(x.form==='sword'?'⚔ 다음 칼날 '+KN[g?knStep(x):(x.k||0)]:'🛡 실드맨');if(x.temp>0)a.push('🛡 임시 '+x.temp);if(x.pshield>0)a.push('🔰 보호막 '+x.pshield);if(x.over)a.push('🍫 합체 '+(3-(x.unite||0))+'회 남음');if(x.jeok)a.push('🐎 적토마 대기');if(x.speedOn)a.push('⚡ 스피드 홀시 준비');if(x.jeokLeft>0)a.push('🐎 남은 공격 '+x.jeokLeft)}if(x.prot)a.push('🛡 방어 중');if(x.egg>0)a.push('🥚 알 '+x.egg+'/125');if(g&&x.rig&&x.rig===g.round)a.push('🎯 확률조작');if(g&&stickyOn(x))a.push('🟢 끈적임');if(x.gold)a.push('✨ 금 +10');if(x.stun)a.push('😵 최면');if(x.elec)a.push('⚡ 포인트 '+x.ep);if(x.snowOn)a.push('❄ 눈 '+x.snow);{const sc=roster.reduce((q,u)=>q+((u.shock&&u.shock[x.id])||0),0);if(sc>0)a.push('⚡ 감전 '+sc)}if(x.pas)a.push('✋ '+({paper:'페이퍼',scissors:'시저',wolv:'울버린'})[x.pas.k]+(x.pas.att?' (공격받음)':''));if(x.boost)a.push('✌ 1.5배 대기');if(x.sealed&&x.sealed.length)a.push('🔒 봉인: '+x.sealed.map(q=>q.n).join(', '));if(x.evo)a.push('🐛 '+x.stage+'단계'+(x.stage<3?' ('+x.evoDmg+'/'+x.stages[x.stage].need+')':'')+(x.powered?' ⬆':''));if(x.lives!=null)a.push('❤ 목숨 '+x.lives);if(g&&g.curtain&&g.curtain.ids.includes(x.id))a.push('📜 장막');if(x.trick)a.push('🎩 트릭');if(x.iron)a.push('🔨 철방망이');if(x.weak)a.push('💧 약화');if(x.stage2)a.push('🗿 2단계');if(x.fly)a.push('🚁 비행 중');if(x.away)a.push('🚪 출동 중');if(x.shell>0)a.push('🛡 해골 -15 ×'+x.shell);
+function status(x){const a=[];{const fc=roster.reduce((q,r)=>q+((r.fireM&&r.fireM[x.id])||0),0);if(fc>0)a.push('🔥'.repeat(fc));if(x.goat)a.push('🐐 분노 '+(x.fury||0)+'스택 (+'+((x.fury||0)*5)+')');if(x.scratch)a.push('🐐 긁? 맞을 때 +3스택');if(x.faint)a.push('😵 기절 예정');{const tn=g&&g.tri?g.tri.filter(r=>r.t===x.id).length:0;if(tn>0)a.push('🔱'.repeat(tn))}if(x.bub&&x.bub.length&&bubbled(x))a.push('💧 물방울');if(x.skin&&g&&g.round<=x.skin+1)a.push('🦖 단단한 피부');if(x.stone)a.push('🗿 데미지 75 고정');if(x.note)a.push('🎵 음표');if(x.indep)a.push('🥷 독립 중');if(x.sstep)a.push(x.sstep===1?'💨 회피 100%':'💨 회피 40%');if(x.rubber)a.push('🪢 고무고무');if(x.varOn)a.push('🔧 변수');if(x.lowpow)a.push('🔅 출력감소');if(x.higher)a.push('⬆ 더 높이');if(x.retryArm)a.push('🔁 리트라이 대기');if(x.retryForce!=null)a.push('🔁 복제 행동');if(x.ban&&x.ban.length)a.push('⚡ 천벌 '+x.ban.length);if(x.slowBy)a.push('🐌 둔화');if(x.slow)a.push('🐌 반사 대기');if(x.box)a.push('📦 상자 HP '+x.box.hp);if(x.bank)a.push('💰 '+(x.money||0));if(x.forms)a.push(x.form==='sword'?'⚔ 다음 칼날 '+KN[g?knStep(x):(x.k||0)]:'🛡 실드맨');if(x.temp>0)a.push('🛡 임시 '+x.temp);if(x.pshield>0)a.push('🔰 보호막 '+x.pshield);if(x.over)a.push('🍫 합체 '+(3-(x.unite||0))+'회 남음');if(x.jeok)a.push('🐎 적토마 대기');if(x.speedOn)a.push('⚡ 스피드 홀시 준비');if(x.jeokLeft>0)a.push('🐎 남은 공격 '+x.jeokLeft)}if(x.prot)a.push('🛡 방어 중');if(x.egg>0)a.push('🥚 알 '+x.egg+'/125');if(g&&x.rig&&x.rig===g.round)a.push('🎯 확률조작');if(g&&stickyOn(x))a.push('🟢 끈적임');if(x.gold)a.push('✨ 금 +10');if(x.stun)a.push('😵 최면');if(x.elec)a.push('⚡ 포인트 '+x.ep);if(x.snowOn)a.push('❄ 눈 '+x.snow);{const sc=roster.reduce((q,u)=>q+((u.shock&&u.shock[x.id])||0),0);if(sc>0)a.push('⚡ 감전 '+sc)}if(x.pas&&secOK(x))a.push('✋ '+({paper:'페이퍼',scissors:'시저',wolv:'울버린'})[x.pas.k]+(x.pas.att?' (공격받음)':''));if(x.boost&&secOK(x))a.push('✌ 1.5배 대기');if(x.sealed&&x.sealed.length)a.push('🔒 봉인: '+x.sealed.map(q=>q.n).join(', '));if(x.evo)a.push('🐛 '+x.stage+'단계'+(x.stage<3?' ('+x.evoDmg+'/'+x.stages[x.stage].need+')':'')+(x.powered?' ⬆':''));if(x.lives!=null)a.push('❤ 목숨 '+x.lives);if(g&&g.curtain&&g.curtain.ids.includes(x.id))a.push('📜 장막');if(x.trick)a.push('🎩 트릭');if(x.iron)a.push('🔨 철방망이');if(x.weak)a.push('💧 약화');if(x.stage2)a.push('🗿 2단계');if(x.fly)a.push('🚁 비행 중');if(x.away)a.push('🚪 출동 중');if(x.shell>0)a.push('🛡 해골 -15 ×'+x.shell);
  if(x.passive.thorn){const v=g?thornV(x):x.passive.thorn;a.push(v?`가시 ${v}`:'가시 꺼짐')}
  return a.join('<br>')}
 function render(){
@@ -813,6 +827,8 @@ function render(){
    h+=`<button class="slotb" style="left:${(50+o.rad*Math.cos(th)).toFixed(2)}%;top:${(50+o.rad*Math.sin(th)).toFixed(2)}%" onclick="pounceGo('${o.sd}','${o.pos}')">${o.rank}</button>`})}
  else if(c&&g&&!g.over&&g.pick==='zombie'){slotsNew().forEach(s=>{const th=(-90+360*(s.p+.5)/N)*Math.PI/180;
   h+=`<button class="slotb" style="left:${(50+s.rad*Math.cos(th)).toFixed(2)}%;top:${(50+s.rad*Math.sin(th)).toFixed(2)}%" onclick="zombieGo(${s.j})">${s.rank}</button>`})}
+ else if(c&&g&&!g.over&&g.pick==='fly'){flySlots(c).forEach(s=>{const th=(-90+360*(s.p+.5)/N)*Math.PI/180;
+  h+=`<button class="slotb" title="${s.u.tag} ${s.sd==='L'?'왼쪽':'오른쪽'}" style="left:${(50+s.rad*Math.cos(th)).toFixed(2)}%;top:${(50+s.rad*Math.sin(th)).toFixed(2)}%" onclick="flyGo(${s.u.id},'${s.sd}')">${s.rank}${s.here?'●':''}</button>`})}
  else if(mv){slotsFor(c,mv).forEach(s=>{const th=(-90+360*(s.p+.5)/N)*Math.PI/180;
   h+=`<button class="slotb${s.extra&&mv!=='pmove'?' plus':''}" style="left:${(50+s.rad*Math.cos(th)).toFixed(2)}%;top:${(50+s.rad*Math.sin(th)).toFixed(2)}%" onclick="${mv}(${s.u.id},'${s.sd}')">${s.rank}${s.extra&&mv!=='pmove'?'+':''}</button>`})}
  else if(N)h+=`<div class="ctr">${g?g.round+'라운드':N+'명'}</div>`;
@@ -827,7 +843,7 @@ function render(){
  else if(g.pick==='pasT'){const nb=nbrs(c);A.innerHTML=`<h2>${c.tag}의 턴 · ${({paper:'페이퍼',scissors:'시저',wolv:'울버린'})[pasKind]||''} 대상을 골라요</h2><div class="row acts"><button class="p" onclick="pasGo('L')" ${nb.L?'':'disabled'}>왼쪽${nb.L?' ('+(nb.L.box?'📦 상자 · ':'')+nb.L.tag+')':''}</button><button class="p" onclick="pasGo('R')" ${nb.R?'':'disabled'}>오른쪽${nb.R?' ('+(nb.R.box?'📦 상자 · ':'')+nb.R.tag+')':''}</button><button onclick="pasKind=null;g.pick=null;render()">취소</button></div>`}
  else if(g.pick==='rub'){A.innerHTML=`<h2>${c.tag}의 턴 · 고무고무 범위 선택</h2><div class="hint">이번 드로우 볼즈에 맞출 칸을 골라요.</div><div class="row acts"><button class="p" onclick="rubGo('13')">1칸 + 3칸</button><button class="p" onclick="rubGo('23')">2칸 + 3칸</button><button onclick="g.pick=null;render()">취소</button></div>`}
  else if(g.pick==='joint'){A.innerHTML=`<h2>${c.tag}의 턴 · 합동 공격 대상</h2><div class="hint">퍼스트가이와 세컨드가이 주변의 한 명에게 95 데미지를 줘요.</div><div class="row acts">${jointTargets(c).map(u=>`<button class="p" onclick="jointGo(${u.id})">${u.tag}</button>`).join('')}<button onclick="g.pick=null;render()">취소</button></div>`}
- else if(g.pick==='fly'){A.innerHTML=`<h2>${c.tag}의 턴 · 괜찮을줄 알았지? 대상 선택</h2><div class="hint">가장 멀리 있는 대상 옆으로 날아가 60 데미지를 줘요.</div><div class="row acts">${flyTargets(c).map(u=>['L','R'].map(sd=>`<button class="p" onclick="flyGo(${u.id},'${sd}')" ${flySide(c,u,sd)?'':'disabled'}>${u.tag} ${sd==='L'?'왼쪽':'오른쪽'}</button>`).join('')).join('')}<button onclick="g.pick=null;render()">취소</button></div>`}
+ else if(g.pick==='fly'){A.innerHTML=`<h2>${c.tag}의 턴 · 괜찮을줄 알았지? 자리 선택</h2><div class="hint">필드 안쪽의 번호 버튼을 눌러요. 가장 멀리 있는 대상(${flyTargets(c).map(u=>u.tag).join(', ')}) 옆으로 날아가 60 데미지를 줘요. 숫자는 이동한 뒤 행동하는 순서이고, ●는 이미 옆에 있어서 제자리에서 공격한다는 뜻이에요.</div><div class="row acts"><button onclick="g.pick=null;render()">취소</button></div>`}
  else if(g.pick==='indep'){A.innerHTML=`<h2>${c.tag}의 턴 · 독립할 쌍둥이 선택</h2><div class="hint">고른 쌍둥이가 바라보는 방향으로 2칸 날아가고, 2라운드 동안 따로 행동해요.</div><div class="row acts">${pair(c).map(u=>`<button class="p" onclick="indepGo(${u.id})" ${isStuck(u)?'disabled':''}>${u.tag} → ${u.name==='도치'?'왼쪽':'오른쪽'}</button>`).join('')}<button onclick="g.pick=null;render()">취소</button></div>`}
  else if(g.pick==='modsel'){A.innerHTML=`<h2>${c.tag}의 턴 · 모듈 선택</h2><div class="hint">모듈은 하나만 쓸 수 있고, 하나라도 쓰면 다른 모듈도 쓸 수 없어요.</div><div class="row acts">${c.mods.map((m,i)=>`<button class="p" onclick="modPick(${i})">${m.n}${m.turn?' (턴 소비)':''}</button>`).join('')}<button onclick="g.pick=null;render()">취소</button></div>`}
  else if(g.pick==='tsu'){const okL=[2,3].map(k=>!!tsunamiBlocks(c,-1,k)),okR=[2,3].map(k=>!!tsunamiBlocks(c,1,k));
@@ -868,9 +884,9 @@ function render(){
    ${c.skills.map((s,i)=>{const off=(c.retryForce!=null&&i!==c.retryForce)||(s.fx==='reflect'&&(c.slow||(c.slowWait||0)>0))||(s.fx==='cage'&&hasBox(c))||(c.box&&BOXNO_S.includes(s.fx))||(s.fx==='flex'&&(c.money||0)<40)||(s.fx==='unite'&&(c.unite||0)>=3)||(s.fx==='jeok'&&(c.jeok||c.jeokLeft>0))||(c.jeokLeft>0&&s.fx!=='hmal')||(s.norep&&c.last===i)||(s.fx==='dark'&&one&&!ft)||(s.fx==='tele'&&((g.round<=c.tpRound+1&&!c.varOn)||isStuck(c)))||(s.fx==='laser'&&c.hp>150)||(s.fx==='drop'&&!c.fly)||(s.fx==='pas'&&c.pasUsed)||(s.fx==='snowheal'&&c.snow<1)||(s.fx==='pmove'&&isStuck(c))||(isSeal(c,s.n))||(s.fx==='curtain'&&g.curtain)||(s.fx==='pounce'&&(pounceBlocked(c)||!pounceTargets(c).length))||(s.fx==='hypno'&&!['L','R'].some(k=>{const q=nbrs(c)[k];return q&&!blockedHyp(c,q)}))||(s.fx==='summon'&&!canSummon(c));
     return `<button class="p" onclick="skill(${i})" ${off?'disabled':''}>${s.pw?'⬆ ':''}${s.n}${isSeal(c,s.n)?' (봉인)':''}${s.d||i===0?' · '+(s.fx==='spin'?(c.rig===g.round?'70~100':'60~100'):s.fx==='bite'?'HP 40%(최소 60)':s.fx==='flex'?'40~105 선택':s.alt?(c.focus===g.round?s.alt:s.d+'/'+s.alt):dmgOf(c,i)):''}${s.fx==='laser'?' ×'+Math.ceil(alive().length/2)+'발':''}${s.self?' / 자신 -'+(s.self+(c.rage===g.round?10:0)):''}${s.fx==='tele'&&((g.round<=c.tpRound+1&&!c.varOn)||isStuck(c))?(isStuck(c)?' (이동 불가)':' (사용 불가)'):''}${s.fx==='laser'&&c.hp>150?' (HP 150 이하)':''}${s.fx==='drop'&&!c.fly?' (플라잉 먼저)':''}${s.fx==='pounce'&&pounceBlocked(c)?' (대상이 아직 살아있음)':''}${s.fx==='summon'&&!canSummon(c)?' (소환 불가)':''}${s.norep&&c.last===i?' (연속 불가)':''}</button>`}).join('')}
    ${c.mod.fx==='none'?'':`<button onclick="mod()" ${c.modUsed||(c.retryForce!=null)||(c.mod.fx==='higher'&&!c.fly)||(c.mod.fx==='joint'&&!jointTargets(c).length)||(c.mod.fx==='indep'&&pair(c).length<2)||(c.mod.fx==='flyatk'&&!flyTargets(c).length)||(c.mod.fx==='tsunami'&&!tsunamiBlocks(c,-1,2)&&!tsunamiBlocks(c,1,2))||(c.box&&BOXNO_M.includes(c.mod.fx))||(c.mod.fx==='goldbox'&&!boxTargetOf(c))||(c.mod.fx==='finheal'&&(c.money||0)<100)||(c.mod.fx==='speedh'&&(c.jeok||c.jeokLeft>0))||(c.mod.fx==='wolv'&&c.pasUsed)||(c.mod.fx==='ice'&&(c.snow<1||isStuck(c)))||(c.mod.fx==='surgery'&&!roster.some(r=>r.deadRound!=null))||(c.mod.fx==='evoup'&&c.stage>=3)||(c.mod.fx==='curse'&&(g.curtain||c.lives<1))||(c.mod.fx==='sortie'&&isStuck(c))||(c.mod.fx==='share'&&one)||(c.mod.fx==='tile'&&!c.tpRange)?'disabled':''}>모듈: ${c.mods&&!c.modUsed?c.mods.map(m=>m.n).join(' / '):c.mod.n}${c.modUsed?' (사용함)':''}</button>`}</div>`}
- if(g)A.innerHTML+=`<div class="last">${g.log.slice(-1).reverse().map(x=>`<div>${x}</div>`).join('')}</div>`;
+ if(g)A.innerHTML+=`<div class="last">${visLogs().slice(-1).reverse().map(x=>`<div>${x}</div>`).join('')}</div>`;
  A.style.display=g?'':'none';
- $('log').innerHTML=g?g.log.slice().reverse().map(x=>`<div>${x}</div>`).join(''):'<span class="hint">아직 기록이 없어요.</span>'}
+ $('log').innerHTML=g?visLogs().reverse().map(x=>`<div>${x}</div>`).join(''):'<span class="hint">아직 기록이 없어요.</span>'}
 const SK=['forms','stages','imgs','_dodged','img','eggImg','skills','mod','passive','img1','img2','skills1','skills2','mod1'];
 function snap(){const u={};roster.forEach(x=>{const o={};for(const k in x)if(!SK.includes(k))o[k]=x[k];u[x.id]=JSON.stringify(o)});
  return{ids:roster.map(x=>x.id),u,g:JSON.stringify({...g,pick:null})}}
@@ -903,6 +919,7 @@ let db,me,room=null,ref=null,host=null,players={},owners={},last='',may=true,pro
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const ownKey=c=>{if(c.owner){const o=roster.find(r=>r.id===c.owner);if(o)return ownKey(o)}const p=c.pair||c.pairSave;return p?'p'+p:'u'+c.id};
 function turnOwner(){const c=cur();return c?owners[ownKey(c)]:null}
+window.canSee=c=>{if(!room)return true;if(g&&g.over)return true;const o=owners[ownKey(c)];if(o===me)return true;return me===host&&(proxy||!o||!players[o])};
 function canAct(){if(!room)return true;if(!ready)return false;const isHost=me===host;if(!g||g.over)return isHost;const o=turnOwner();return o===me||(isHost&&(proxy||!o||!players[o]))}
 const baseRender=render;
 render=function(){baseRender();draw();clearTimeout(timer);timer=setTimeout(flush,0)};
