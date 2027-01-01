@@ -298,6 +298,17 @@ function pasGo(side){const c=cur();if(!c||c.pasUsed||!pasKind)return;const t=c.b
  const nmK={paper:'페이퍼 ✋',scissors:'시저 ✌',wolv:'울버린 🖖'}[pasKind];
  c.pas={t:t.id,k:pasKind,att:false,paid:false,gave:false};c.pasUsed=true;if(pasKind==='wolv')c.modUsed=true;
  secLog(c,`${c.tag}: ${nmK} → ${onBox?'📦 자신을 가둔 상자':t.box?'📦 상자 ('+t.tag+')':t.tag} (다음 내 턴까지)`);pasKind=null;g.pick=null;render()}
+function iceSlots(c){const a=alive(),us=blockOf(c),arr=a.filter(x=>!us.includes(x)),m=arr.length,n=a.length,g1=a.indexOf(us[0]);if(!m)return [];
+ const bl=[];arr.forEach(u=>{const lb=bl[bl.length-1];const same=lb&&((u.pair&&lb[0].pair===u.pair)||(g.curtain&&g.curtain.ids.includes(u.id)&&lb.every(x=>g.curtain.ids.includes(x.id))));if(same)lb.push(u);else bl.push([u])});
+ const cum=[0];bl.forEach(b=>cum.push(cum[cum.length-1]+b.length));const nb=bl.length;let bi=cum.findIndex(c0=>c0>=g1);if(bi<0)bi=nb;
+ const mx=Math.min(c.snow,nb),best={};
+ for(let k=1;k<=mx;k++)['L','R'].forEach(sd=>{const st=sd==='L'?-k:k,rw=bi+st,bj=st<0?(rw>=0?rw:rw+nb):(rw<=nb?rw:rw-nb),j=Math.max(0,Math.min(m,cum[Math.max(0,Math.min(nb,bj))]));
+  if(j===g1)return;if(!best[j]||k<best[j].k)best[j]={j,k,sd}});
+ const both=g1>0&&g1<m;
+ return Object.values(best).map(o=>{const sim=arr.slice();sim.splice(o.j,0,...us);
+  const fs=sim.filter(x=>x.first&&x.hp>0&&!x.away),s2=[...fs,...sim.filter(x=>!fs.includes(x))],ks=[];s2.forEach(x=>{const kk=key(x);if(!ks.includes(kk))ks.push(kk)});
+  return {...o,p:(o.j>g1?o.j:(o.j-1+n)%n),rank:ks.indexOf(key(c))+1,rad:both?(o.j===0?16:o.j===m?28:22):22}})}
+function chocoSlots(c){const a=alive(),n=a.length,i0=a.indexOf(c),nb=nbrs(c),o=[];if(nb.L)o.push({sd:'L',p:(i0-1+n)%n});if(nb.R)o.push({sd:'R',p:i0});return o}
 function iceGo(side,k){const c=cur();if(!c||c.modUsed||k<1||k>c.snow||isStuck(c))return;
  const moved=pushBy(blockOf(c),side==='L'?-k:k,false,true);g.pick=null;
  if(moved){c.snow-=k;c.modUsed=true;g.log.push(`${c.tag}: 빙판길 · 눈 스택 ${k}개를 써서 ${side==='L'?'왼쪽':'오른쪽'}으로 ${k}칸 이동`)}
@@ -308,7 +319,12 @@ function roar(side){const c=cur();if(c.modUsed)return;const t=walk(c,side==='L'?
  if(c.hp<=0)return endTurn();if(checkWin())return render();
  if(!t._dodged&&t.hp>0){if(pushBy(blockOf(t),side==='L'?-2:2,undefined,true))g.log.push(`${t.tag}: ${side==='L'?'왼쪽':'오른쪽'}으로 2칸 밀려났다!`)}
  render()}
-let rushSide=null;
+let rushSide=null,rushAmb=null;
+function rushCand(c){const wl=walk(c,-1,4),wr=walk(c,1,4);return [...wl,...wr.filter(x=>!wl.includes(x))]}
+function rushPick(sd,k){rushSide=sd;rushAmb=null;rushGo(k)}
+function rushSel(id){const c=cur();if(!c)return;const u=roster.find(x=>x.id===id),wl=walk(c,-1,4),wr=walk(c,1,4),opts=[],il=wl.indexOf(u),ir=wr.indexOf(u);
+ if(il>=0)opts.push({sd:'L',k:il+1});if(ir>=0)opts.push({sd:'R',k:ir+1});if(!opts.length)return;
+ if(opts.length===1)return rushPick(opts[0].sd,opts[0].k);rushAmb={id,opts};render()}
 function rushGo(k){const c=cur();if(!c||rushSide==null)return;const n=c.skills.findIndex(s=>s.fx==='rush'),d=rushSide==='L'?-1:1,ts=walk(c,d,k);if(!ts.length)return;
  c.last=n;const sd=rushSide;rushSide=null;g.log.push(`${c.tag}: 민폐 (${sd==='L'?'왼쪽':'오른쪽'} ${ts.length}명)`);
  ts.forEach(t=>{if(c.hp>0&&t.hp>0)hit(c,t,dmgOf(c,n))});fin()}
@@ -606,6 +622,7 @@ function skill(n){const c=cur(),s=c.skills[n];if(isSeal(c,s.n))return;if(s.norep
   const sg=roster.find(r=>r.owner===c.id&&r.hp>0),al=alive(),rem=g.order.slice(g.i+1),pos=k=>al.findIndex(x=>key(x)===k),wp=al.indexOf(sg);
   let k=rem.findIndex(r=>pos(r)>wp);if(k<0)k=rem.length;rem.splice(k,0,key(sg));g.order=g.order.slice(0,g.i+1).concat(rem);return endTurn()}
  if(s.fx==='scratch'){c.scratch=true;c.last=n;g.log.push(`${c.tag}: ${s.n} 다음 턴이 올 때까지 맞을 때마다 분노 스택 +3`);return endTurn()}
+ if(s.fx==='rush'){if(alive().length<2)return;rushSide=null;rushAmb=null;g.pick='rush';return render()}
  if(s.fx==='flex'){if((c.money||0)<40)return;g.pick='flex';return render()}
  if(s.fx==='wall'||s.fx==='wheel'){const nb=nbrs(c),ts=[nb.L,nb.R].filter(Boolean);if(!ts.length)return;c.last=n;g.log.push(`${c.tag}: ${s.n}`);ts.forEach(t=>{if(c.hp>0&&t.hp>0)hit(c,t,dmgOf(c,n))});return fin()}
  if(s.fx==='toshield'||s.fx==='tosword'){const to=s.fx==='toshield'?'shield':'sword';c.form=to;c.k=0;c.heavy=-1;applyForm(c);relabel();c.last=n;g.log.push(`${c.tag}: ${to==='shield'?'실드맨':'소드맨'}으로 변신! (HP 유지)`);if(to==='shield')safeShield(c);return endTurn()}
@@ -749,6 +766,7 @@ if(f==='sortie'){if(isStuck(c))return;g.pick='sortie';return render()}
  if(f==='indep'){if(pair(c).length<2)return;g.pick='indep';return render()}
  if(c.box&&BOXNO_M.includes(f))return;
  if(f==='finheal'){if((c.money||0)<100)return;g.pick='fin';return render()}
+ if(f==='choco'){const nb0=nbrs(c),ks0=['L','R'].filter(k=>nb0[k]);if(!ks0.length)return;if(ks0.length===1)return choco(ks0[0]);g.pick='choco';return render()}
  if(f==='ice'){if(c.snow<1||isStuck(c))return;g.pick='ice';return render()}
  if(f==='surgery'){if(!roster.some(r=>r.deadRound!=null))return;g.pick='zombie';return render()}
  if(f==='curse'){if(g.curtain||c.lives<1)return;curtainMod=true;g.pick='curtain';return render()}
@@ -806,17 +824,19 @@ function status(x){const a=[];{const fc=roster.reduce((q,r)=>q+((r.fireM&&r.fire
  if(x.passive.thorn){const v=g?thornV(x):x.passive.thorn;a.push(v?`가시 ${v}`:'가시 꺼짐')}
  return a.join('<br>')}
 function render(){
+ const _se=document.scrollingElement||document.documentElement,_st=$('setup').scrollTop,_pg0=document.getElementById('pickgrid'),_pgt=_pg0?_pg0.scrollTop:0,_wy=_se.scrollTop,_by=document.body.scrollTop;
  $('setup').innerHTML=g?`<div class="row"><button onclick="reset()">처음으로</button><button onclick="undo()" ${hist.length?'':'disabled'}>↩ 방금 행동 취소</button><button onclick="skipTurn()" ${g.over?'disabled':''}>⏭ 턴 스킵</button>${hist.length?`<select id="rsel">${[...new Set(hist.map(h=>h.round))].map((r,i,arr)=>`<option value="${r}"${i===arr.length-1?' selected':''}>${r}라운드 시작으로</option>`).join('')}</select><button onclick="rewindTo($('rsel').value)">이동</button>`:''}<span class="hint">${g.round}라운드${g.over?' · 게임 종료':''}</span></div>`:
  `<h2>준비 (${roster.length}칸)</h2><div class="row"><button onclick="toggleAdd()">${ui.open?'닫기':'캐릭터 추가'}</button><button class="p" onclick="start()" ${keys().length<2?'disabled':''}>게임 시작</button><button onclick="reset()">비우기</button></div>${ui.open?`<input class="q" type="search" placeholder="이름이나 번호로 검색" value="${(ui.q||'').replace(/"/g,'')}" oninput="ui.q=this.value;fillPick()"><div class="pick" id="pickgrid">${pickHTML()}</div>`:''}
  ${roster.filter(x=>x.forms).map(x=>`<div class="row"><span class="hint">${x.tag} 시작 형태</span><button${x.form==='sword'?' class="p"':''} onclick="setForm(${x.id},'sword')">⚔ 소드맨</button><button${x.form==='shield'?' class="p"':''} onclick="setForm(${x.id},'shield')">🛡 실드맨</button></div>`).join('')}<p class="hint" style="margin:8px 0 0">캐릭터가 2명 이상이면 시작할 수 있어요. 카드를 눌러 두 칸을 고르면 자리가 바뀌어요. 쌍둥이는 한 덩어리로 움직이고 둘 사이에는 들어갈 수 없어요.</p>`;
+ {const _e=$('setup');_e.scrollTop=_st;const _p=document.getElementById('pickgrid');if(_p)_p.scrollTop=_pgt;if(_wy)_se.scrollTop=_wy;if(_by)document.body.scrollTop=_by}
  const c=cur(),a=g?alive():roster,sk=c&&g.pick!=null?c.skills[g.pick]:null,nb=c&&sk&&sk.fx!=='dark'&&sk.fx!=='tele'?nbrs(c):{};
- const pset=(c&&g&&!g.over)?(g.pick==='pounce'?pounceTargets(c).map(o=>o.u.id):g.pick==='curtain'?alive().map(x=>x.id):[]):[];
+ const pset=(c&&g&&!g.over)?(g.pick==='pounce'?pounceTargets(c).map(o=>o.u.id):g.pick==='curtain'?alive().map(x=>x.id):g.pick==='rush'?rushCand(c).map(x=>x.id):[]):[];
  const N=a.length,RR=34;
  $('field').classList.toggle('emp',!N);let h=N?'':'<div class="ctr">캐릭터를 추가하면<br>여기에 배치돼요</div>';
  a.forEach((x,i)=>{const t=nb.L===x||nb.R===x,ang=N===1?0:(-90+360*i/N)*Math.PI/180,
   px=N===1?50:50+RR*Math.cos(ang),py=N===1?50:50+RR*Math.sin(ang),
   chord=N<2?60:2*RR*Math.sin(Math.PI/N),fs=Math.min(26,chord*0.8)/6;
-  h+=`<div class="ch ${c&&key(c)===key(x)?'cur':''} ${t||(g&&((g.pick==='pounceSide'&&x.id===pounceId)||(g.pick==='curtainSide'&&x.id===curtainId)))?'tgt':''} ${pset.includes(x.id)?'pk':''} ${g&&focusId===x.id?'foc':''} ${!g&&ui.sel===key(x)?'sel':''}" style="left:${px.toFixed(2)}%;top:${py.toFixed(2)}%;--fs:${fs.toFixed(2)}" ${g?(pset.includes(x.id)?`onclick="${g.pick==='curtain'?'curtainSel':'pounceSel'}(${x.id})"`:(g.pick==null?`onclick="focusUnit(${x.id})"`:'')):`onclick="pickSeat(${x.id})"`}>${(x.box?IMG40:(x.egg>0&&x.eggImg)||x.img)?`<img src="${(x.box?IMG40:(x.egg>0&&x.eggImg)||x.img)}" alt="">`:''}<div class="nm">${x.tag}</div>
+  h+=`<div class="ch ${c&&key(c)===key(x)?'cur':''} ${t||(g&&((g.pick==='pounceSide'&&x.id===pounceId)||(g.pick==='curtainSide'&&x.id===curtainId)))?'tgt':''} ${pset.includes(x.id)?'pk':''} ${g&&focusId===x.id?'foc':''} ${!g&&ui.sel===key(x)?'sel':''}" style="left:${px.toFixed(2)}%;top:${py.toFixed(2)}%;--fs:${fs.toFixed(2)}" ${g?(pset.includes(x.id)?`onclick="${g.pick==='curtain'?'curtainSel':g.pick==='rush'?'rushSel':'pounceSel'}(${x.id})"`:(g.pick==null?`onclick="focusUnit(${x.id})"`:'')):`onclick="pickSeat(${x.id})"`}>${(x.box?IMG40:(x.egg>0&&x.eggImg)||x.img)?`<img src="${(x.box?IMG40:(x.egg>0&&x.eggImg)||x.img)}" alt="">`:''}<div class="nm">${x.tag}</div>
   <div class="bar"><i style="width:${Math.min(100,x.hp/x.max*100)}%"></i></div><div class="hp">${x.hpRand&&!g?'HP 랜덤':x.hp+'/'+x.max}</div>
   <div class="st">${status(x)}</div></div>`});
  const mv=c&&g&&!g.over?(sk&&sk.fx==='tele'?'tele':g.pick==='sortie'?'sortie':g.pick==='pmove'?'pmove':null):null;
@@ -829,6 +849,10 @@ function render(){
   h+=`<button class="slotb" style="left:${(50+s.rad*Math.cos(th)).toFixed(2)}%;top:${(50+s.rad*Math.sin(th)).toFixed(2)}%" onclick="zombieGo(${s.j})">${s.rank}</button>`})}
  else if(c&&g&&!g.over&&g.pick==='fly'){flySlots(c).forEach(s=>{const th=(-90+360*(s.p+.5)/N)*Math.PI/180;
   h+=`<button class="slotb" title="${s.u.tag} ${s.sd==='L'?'왼쪽':'오른쪽'}" style="left:${(50+s.rad*Math.cos(th)).toFixed(2)}%;top:${(50+s.rad*Math.sin(th)).toFixed(2)}%" onclick="flyGo(${s.u.id},'${s.sd}')">${s.rank}${s.here?'●':''}</button>`})}
+ else if(c&&g&&!g.over&&g.pick==='ice'){iceSlots(c).forEach(s=>{const th=(-90+360*(s.p+.5)/N)*Math.PI/180;
+  h+=`<button class="slotb" title="${s.sd==='L'?'왼쪽':'오른쪽'} ${s.k}칸 · 눈 스택 ${s.k}개" style="left:${(50+s.rad*Math.cos(th)).toFixed(2)}%;top:${(50+s.rad*Math.sin(th)).toFixed(2)}%" onclick="iceGo('${s.sd}',${s.k})">${s.rank}<sub>-${s.k}</sub></button>`})}
+ else if(c&&g&&!g.over&&g.pick==='choco'){chocoSlots(c).forEach(s=>{const th=(-90+360*(s.p+.5)/N)*Math.PI/180;
+  h+=`<button class="slotb" title="${s.sd==='L'?'왼쪽':'오른쪽'}에 초코파이 소환" style="left:${(50+22*Math.cos(th)).toFixed(2)}%;top:${(50+22*Math.sin(th)).toFixed(2)}%" onclick="choco('${s.sd}')">🍪</button>`})}
  else if(mv){slotsFor(c,mv).forEach(s=>{const th=(-90+360*(s.p+.5)/N)*Math.PI/180;
   h+=`<button class="slotb${s.extra&&mv!=='pmove'?' plus':''}" style="left:${(50+s.rad*Math.cos(th)).toFixed(2)}%;top:${(50+s.rad*Math.sin(th)).toFixed(2)}%" onclick="${mv}(${s.u.id},'${s.sd}')">${s.rank}${s.extra&&mv!=='pmove'?'+':''}</button>`})}
  else if(N)h+=`<div class="ctr">${g?g.round+'라운드':N+'명'}</div>`;
@@ -853,8 +877,8 @@ function render(){
   A.innerHTML=`<h2>${c.tag}의 턴 · 플렉스 (저금 ${c.money})</h2><div class="hint">쓸 금액과 방향을 골라요. 고른 금액만큼 저금이 줄고 같은 데미지를 줘요.</div><div class="row acts">${bt.join('')}<button onclick="g.pick=null;render()">취소</button></div>`}
  else if(g.pick==='fin'){const bt=[100,200,300].filter(a=>a<=c.money).map(a=>`<button class="p" onclick="finGo(${a})">${a} 소모 → HP ${a/2} 회복</button>`);
   A.innerHTML=`<h2>${c.tag}의 턴 · 금융치료 (저금 ${c.money})</h2><div class="hint">쓴 금액의 절반만큼 HP를 회복해요. 최대 HP를 넘지 못하고, 쓰면 턴이 끝나요.</div><div class="row acts">${bt.join('')}<button onclick="g.pick=null;render()">취소</button></div>`}
- else if(g.pick==='ice'){const mx=Math.min(c.snow,alive().length-1),bt=[];for(let k=1;k<=mx;k++){bt.push(`<button class="p" onclick="iceGo('L',${k})">왼쪽 ${k}칸</button>`);bt.push(`<button class="p" onclick="iceGo('R',${k})">오른쪽 ${k}칸</button>`)}
-  A.innerHTML=`<h2>${c.tag}의 턴 · 빙판길 (눈 스택 ${c.snow}개)</h2><div class="hint">이동할 방향과 칸 수를 골라요. 칸 수만큼 눈 스택을 써요.</div><div class="row acts">${bt.join('')}<button onclick="g.pick=null;render()">취소</button></div>`}
+ else if(g.pick==='choco'){A.innerHTML=`<h2>${c.tag}의 턴 · 초코파이를 소환할 자리</h2><div class="hint">필드의 🍪 버튼을 눌러 왼쪽이나 오른쪽을 골라요. HP 50을 깎고 HP 100인 초코파이가 나와요.</div><div class="row acts"><button onclick="g.pick=null;render()">취소</button></div>`}
+ else if(g.pick==='ice'){A.innerHTML=`<h2>${c.tag}의 턴 · 빙판길 (눈 스택 ${c.snow}개)</h2><div class="hint">필드 안쪽의 번호 버튼을 눌러요. 숫자는 이동한 뒤 행동하는 순서이고, 옆의 작은 숫자는 쓰는 눈 스택 수예요. 장막과 도사쌍둥이는 한 칸으로 세요.</div><div class="row acts"><button onclick="g.pick=null;render()">취소</button></div>`}
  else if(g.pick==='steal'&&stealSide!=null){const tg=walk(c,stealSide==='L'?-1:1,1)[0];
   A.innerHTML=`<h2>${c.tag}의 턴 · ${tg?tg.tag:''}의 봉인할 스킬을 골라요</h2><div class="row acts">${tg?tg.skills.map((s,i)=>`<button class="p" onclick="sealGo(${i})">${s.n}</button>`).join(''):''}<button onclick="stealSide=null;g.pick=null;render()">취소</button></div>`}
  else if(g.pick==='zombie'){A.innerHTML=`<h2>${c.tag}의 턴 · 좀비를 일으킬 자리를 골라요</h2><div class="hint">필드 안쪽의 번호 버튼을 눌러요. 숫자는 소환된 뒤 행동하는 순서예요.</div><div class="row acts"><button onclick="g.pick=null;render()">취소</button></div>`}
@@ -866,8 +890,8 @@ function render(){
   A.innerHTML=`<h2>${c.tag}의 턴 · 덮칠 상대를 필드에서 눌러요</h2><div class="hint">파란 테두리 상대가 대상이에요 (${tg.map(o=>o.label+' '+o.u.tag).join(', ')}).</div><div class="row acts"><button onclick="g.pick=null;render()">취소</button></div>`}
  else if(g.pick==='pounceSide'){const tu=roster.find(x=>x.id===pounceId);if(!tu){g.pick=null;render();return}
   A.innerHTML=`<h2>${c.tag}의 턴 · 빨간 테두리 ${tu.tag} 옆 자리를 골라요</h2><div class="hint">필드 안쪽의 번호 버튼을 눌러요. 숫자는 착지한 뒤 행동하는 순서예요. 맨 앞·맨 뒤 자리는 안쪽과 바깥쪽 버튼으로 나뉘어요.</div><div class="row acts"><button onclick="g.pick='pounce';render()">뒤로</button></div>`}
- else if(g.pick==='rush'&&rushSide!=null){const dd=rushSide==='L'?-1:1,mx=Math.min(4,alive().length-1),bt=[];for(let k=1;k<=mx;k++)bt.push(`<button class="p" onclick="rushGo(${k})">${k}명 (${walk(c,dd,k).map(x=>x.tag).join(', ')})</button>`);
-  A.innerHTML=`<h2>${c.tag}의 턴 · 민폐 ${rushSide==='L'?'왼쪽':'오른쪽'}으로 몇 명까지 갈까요?</h2><div class="row acts">${bt.join('')}<button onclick="rushSide=null;g.pick=null;render()">취소</button></div>`}
+ else if(g.pick==='rush'){const ob=rushAmb?rushAmb.opts.map(o=>`<button class="p" onclick="rushPick('${o.sd}',${o.k})">${o.sd==='L'?'왼쪽':'오른쪽'}으로 ${o.k}명 (${walk(c,o.sd==='L'?-1:1,o.k).map(x=>x.tag).join(', ')})</button>`).join(''):'';
+  A.innerHTML=`<h2>${c.tag}의 턴 · 민폐 · 마지막으로 때릴 대상을 필드에서 눌러요</h2><div class="hint">${rushAmb?'어느 방향으로 갈지 골라요.':'가까운 이웃부터 누른 대상까지 모두 맞아요. 양쪽 4명까지 눌러 고를 수 있어요.'}</div><div class="row acts">${ob}<button onclick="rushSide=null;rushAmb=null;g.pick=null;render()">취소</button></div>`}
  else if(g.pick==='mod'){const n2=nbrs(c);A.innerHTML=`<h2>${c.tag}의 턴 · ${c.mod.n} 대상 선택</h2><div class="row acts"><button class="p" onclick="${modFn(c)}('L')">왼쪽 (${n2.L.tag})</button><button class="p" onclick="${modFn(c)}('R')">오른쪽 (${n2.R.tag})</button><button onclick="g.pick=null;render()">취소</button></div>`}
  else if(sk&&sk.fx==='dark'){const u=pair(c),al=alive(),tl=foe(u[0],ringAt(al,al.indexOf(u[0])-1)),tr=foe(u[u.length-1],ringAt(al,al.indexOf(u[u.length-1])+1));
   A.innerHTML=`<h2>${who(c)}의 턴 · ${u.length<2?'흑화 방향 선택':'흑화할 쌍둥이 선택'}</h2><div class="row acts">
@@ -879,11 +903,11 @@ function render(){
    <button class="p" onclick="atk(${g.pick},'L')" ${sk.fx==='hypno'&&blockedHyp(c,n2.L)?'disabled':''}>왼쪽 (${n2.L.tag})</button><button class="p" onclick="atk(${g.pick},'R')" ${sk.fx==='hypno'&&blockedHyp(c,n2.R)?'disabled':''}>오른쪽 (${n2.R.tag})</button>
    <button onclick="g.pick=null;render()">취소</button></div>`}
  else if(c.owner&&!['L','R'].some(k=>nbrs(c)[k])){A.innerHTML=`<h2>${c.tag}의 턴</h2><div class="row acts"><button class="p" onclick="endTurn()">공격할 대상이 없어요 · 턴 넘기기</button></div>`}
- else{const one=pair(c).length<2,al=alive(),ft=nbrs(c).L||nbrs(c).R;
+ else{const one=pair(c).length<2,al=alive(),ft=nbrs(c).L||nbrs(c).R;const mask=!secOK(c)&&c.skills.some(s=>s.fx==='pas'),mUsed=mask?false:c.modUsed;
   A.innerHTML=`<h2>${g.round}라운드 · ${who(c)}의 턴</h2><div class="row acts">
-   ${c.skills.map((s,i)=>{const off=(c.retryForce!=null&&i!==c.retryForce)||(s.fx==='reflect'&&(c.slow||(c.slowWait||0)>0))||(s.fx==='cage'&&hasBox(c))||(c.box&&BOXNO_S.includes(s.fx))||(s.fx==='flex'&&(c.money||0)<40)||(s.fx==='unite'&&(c.unite||0)>=3)||(s.fx==='jeok'&&(c.jeok||c.jeokLeft>0))||(c.jeokLeft>0&&s.fx!=='hmal')||(s.norep&&c.last===i)||(s.fx==='dark'&&one&&!ft)||(s.fx==='tele'&&((g.round<=c.tpRound+1&&!c.varOn)||isStuck(c)))||(s.fx==='laser'&&c.hp>150)||(s.fx==='drop'&&!c.fly)||(s.fx==='pas'&&c.pasUsed)||(s.fx==='snowheal'&&c.snow<1)||(s.fx==='pmove'&&isStuck(c))||(isSeal(c,s.n))||(s.fx==='curtain'&&g.curtain)||(s.fx==='pounce'&&(pounceBlocked(c)||!pounceTargets(c).length))||(s.fx==='hypno'&&!['L','R'].some(k=>{const q=nbrs(c)[k];return q&&!blockedHyp(c,q)}))||(s.fx==='summon'&&!canSummon(c));
+   ${c.skills.map((s,i)=>{const off=(c.retryForce!=null&&i!==c.retryForce)||(s.fx==='reflect'&&(c.slow||(c.slowWait||0)>0))||(s.fx==='cage'&&hasBox(c))||(c.box&&BOXNO_S.includes(s.fx))||(s.fx==='flex'&&(c.money||0)<40)||(s.fx==='unite'&&(c.unite||0)>=3)||(s.fx==='jeok'&&(c.jeok||c.jeokLeft>0))||(c.jeokLeft>0&&s.fx!=='hmal')||(s.norep&&c.last===i)||(s.fx==='dark'&&one&&!ft)||(s.fx==='tele'&&((g.round<=c.tpRound+1&&!c.varOn)||isStuck(c)))||(s.fx==='laser'&&c.hp>150)||(s.fx==='drop'&&!c.fly)||(s.fx==='pas'&&c.pasUsed&&!mask)||(s.fx==='snowheal'&&c.snow<1)||(s.fx==='pmove'&&isStuck(c))||(isSeal(c,s.n))||(s.fx==='curtain'&&g.curtain)||(s.fx==='pounce'&&(pounceBlocked(c)||!pounceTargets(c).length))||(s.fx==='hypno'&&!['L','R'].some(k=>{const q=nbrs(c)[k];return q&&!blockedHyp(c,q)}))||(s.fx==='summon'&&!canSummon(c));
     return `<button class="p" onclick="skill(${i})" ${off?'disabled':''}>${s.pw?'⬆ ':''}${s.n}${isSeal(c,s.n)?' (봉인)':''}${s.d||i===0?' · '+(s.fx==='spin'?(c.rig===g.round?'70~100':'60~100'):s.fx==='bite'?'HP 40%(최소 60)':s.fx==='flex'?'40~105 선택':s.alt?(c.focus===g.round?s.alt:s.d+'/'+s.alt):dmgOf(c,i)):''}${s.fx==='laser'?' ×'+Math.ceil(alive().length/2)+'발':''}${s.self?' / 자신 -'+(s.self+(c.rage===g.round?10:0)):''}${s.fx==='tele'&&((g.round<=c.tpRound+1&&!c.varOn)||isStuck(c))?(isStuck(c)?' (이동 불가)':' (사용 불가)'):''}${s.fx==='laser'&&c.hp>150?' (HP 150 이하)':''}${s.fx==='drop'&&!c.fly?' (플라잉 먼저)':''}${s.fx==='pounce'&&pounceBlocked(c)?' (대상이 아직 살아있음)':''}${s.fx==='summon'&&!canSummon(c)?' (소환 불가)':''}${s.norep&&c.last===i?' (연속 불가)':''}</button>`}).join('')}
-   ${c.mod.fx==='none'?'':`<button onclick="mod()" ${c.modUsed||(c.retryForce!=null)||(c.mod.fx==='higher'&&!c.fly)||(c.mod.fx==='joint'&&!jointTargets(c).length)||(c.mod.fx==='indep'&&pair(c).length<2)||(c.mod.fx==='flyatk'&&!flyTargets(c).length)||(c.mod.fx==='tsunami'&&!tsunamiBlocks(c,-1,2)&&!tsunamiBlocks(c,1,2))||(c.box&&BOXNO_M.includes(c.mod.fx))||(c.mod.fx==='goldbox'&&!boxTargetOf(c))||(c.mod.fx==='finheal'&&(c.money||0)<100)||(c.mod.fx==='speedh'&&(c.jeok||c.jeokLeft>0))||(c.mod.fx==='wolv'&&c.pasUsed)||(c.mod.fx==='ice'&&(c.snow<1||isStuck(c)))||(c.mod.fx==='surgery'&&!roster.some(r=>r.deadRound!=null))||(c.mod.fx==='evoup'&&c.stage>=3)||(c.mod.fx==='curse'&&(g.curtain||c.lives<1))||(c.mod.fx==='sortie'&&isStuck(c))||(c.mod.fx==='share'&&one)||(c.mod.fx==='tile'&&!c.tpRange)?'disabled':''}>모듈: ${c.mods&&!c.modUsed?c.mods.map(m=>m.n).join(' / '):c.mod.n}${c.modUsed?' (사용함)':''}</button>`}</div>`}
+   ${c.mod.fx==='none'?'':`<button onclick="mod()" ${mUsed||(c.retryForce!=null)||(c.mod.fx==='higher'&&!c.fly)||(c.mod.fx==='joint'&&!jointTargets(c).length)||(c.mod.fx==='indep'&&pair(c).length<2)||(c.mod.fx==='flyatk'&&!flyTargets(c).length)||(c.mod.fx==='tsunami'&&!tsunamiBlocks(c,-1,2)&&!tsunamiBlocks(c,1,2))||(c.box&&BOXNO_M.includes(c.mod.fx))||(c.mod.fx==='goldbox'&&!boxTargetOf(c))||(c.mod.fx==='finheal'&&(c.money||0)<100)||(c.mod.fx==='speedh'&&(c.jeok||c.jeokLeft>0))||(c.mod.fx==='wolv'&&c.pasUsed&&!mask)||(c.mod.fx==='ice'&&(c.snow<1||isStuck(c)))||(c.mod.fx==='surgery'&&!roster.some(r=>r.deadRound!=null))||(c.mod.fx==='evoup'&&c.stage>=3)||(c.mod.fx==='curse'&&(g.curtain||c.lives<1))||(c.mod.fx==='sortie'&&isStuck(c))||(c.mod.fx==='share'&&one)||(c.mod.fx==='tile'&&!c.tpRange)?'disabled':''}>모듈: ${c.mods&&!mUsed?c.mods.map(m=>m.n).join(' / '):c.mod.n}${mUsed?' (사용함)':''}</button>`}</div>`}
  if(g)A.innerHTML+=`<div class="last">${visLogs().slice(-1).reverse().map(x=>`<div>${x}</div>`).join('')}</div>`;
  A.style.display=g?'':'none';
  $('log').innerHTML=g?visLogs().reverse().map(x=>`<div>${x}</div>`).join(''):'<span class="hint">아직 기록이 없어요.</span>'}
